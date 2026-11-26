@@ -5,6 +5,7 @@ import { userInGroup, getGroupLabel } from '~~/server/utils/groups'
 import type { BookingResource, OrganizerType } from '~~/shared/types'
 
 interface Body {
+  notifyDefault?: boolean
   date?: string
   start?: string
   end?: string
@@ -88,6 +89,10 @@ export default defineEventHandler(async (event) => {
   if (body.organizerId !== undefined) {
     sets.push(`organizer_id = $${i++}`); params.push(body.organizerId)
   }
+  if (body.notifyDefault !== undefined) {
+    sets.push(`notify_default = $${i++}`); params.push(!!body.notifyDefault)
+  }
+
   if (body.note !== undefined) {
     sets.push(`note = $${i++}`); params.push(body.note)
   }

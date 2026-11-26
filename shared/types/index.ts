@@ -161,6 +161,8 @@ export interface BookingRecord {
   cancelled: boolean         // отменено (для series-развёртки — на конкретную дату)
   cancelledSeries?: boolean  // вся серия отменена — показываем только для инфо
   createdBy?: string | null
+  notifyDefault: boolean
+  notifyEnabled: boolean | null   // персональная настройка; null = действует default
 }
 
 export interface AttendanceRecord {

@@ -7,6 +7,7 @@ import { userInGroup, getGroupLabel } from '~~/server/utils/groups'
 import type { BookingResource, OrganizerType, SeriesRepeat } from '~~/shared/types'
 
 interface Body {
+  notifyDefault?: boolean
   mode: 'single' | 'weekly' | 'biweekly'
   date: string                // YYYY-MM-DD (для серии — дата первой брони)
   start: string               // HH:MM
@@ -71,8 +72,8 @@ export default defineEventHandler(async (event) => {
     const rows = await query(
       `INSERT INTO bookings
          (id, date, start_time, end_time, resource, title,
-          organizer_type, organizer_name, organizer_id, note, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          organizer_type, organizer_name, organizer_id, note, created_by, notify_default)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        RETURNING id`,
       [
         id, date, start, end, body.resource, title,
@@ -95,8 +96,8 @@ export default defineEventHandler(async (event) => {
   await query(
     `INSERT INTO booking_series
        (id, weekday, start_time, end_time, resource, title,
-        organizer_type, organizer_name, organizer_id, note, repeat, anchor_date, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        organizer_type, organizer_name, organizer_id, note, repeat, anchor_date, created_by, notify_default)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [
       seriesId, weekday, start, end, body.resource, title,
       body.organizerType, finalOrganizerName, body.organizerId ?? null,

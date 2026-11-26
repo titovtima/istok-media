@@ -83,6 +83,7 @@ const form = reactive({
   organizerName: '',
   organizerId: null as string | null,
   note: '',
+  notifyDefault: true,
 })
 const formMsg = ref('')
 const formMsgKind = ref<'' | 'ok' | 'error'>('')
@@ -149,6 +150,7 @@ const editDraft = reactive({
   note: '',
   weekday: 0,
   repeat: 'weekly' as 'weekly' | 'biweekly',
+  notifyDefault: true,
 })
 
 function startEdit(b: BookingWithAttendance) {
@@ -170,6 +172,7 @@ function startEdit(b: BookingWithAttendance) {
     editDraft.organizerName = b.organizerName
     editDraft.organizerId = b.organizerId
     editDraft.note = b.note
+    editDraft.notifyDefault = b.notifyDefault !== false
     // Прочитаем настоящий repeat серии с сервера
     $fetch<{ repeat: 'weekly' | 'biweekly' }>(`/api/series/${b.seriesId}`)
       .then(s => { editDraft.repeat = s.repeat })
@@ -185,6 +188,7 @@ function startEdit(b: BookingWithAttendance) {
     editDraft.organizerName = b.organizerName
     editDraft.organizerId = b.organizerId
     editDraft.note = b.note
+    editDraft.notifyDefault = b.notifyDefault !== false
   }
 }
 
@@ -222,6 +226,7 @@ async function saveEdit(b: BookingWithAttendance) {
           organizerName,
           organizerId: editDraft.organizerType === 'person' ? null : editDraft.organizerId,
           note: editDraft.note.trim(),
+          notifyDefault: editDraft.notifyDefault,
         },
       })
     } else if (editScope.value === 'series') {
@@ -238,6 +243,7 @@ async function saveEdit(b: BookingWithAttendance) {
           organizerId: editDraft.organizerType === 'person' ? null : editDraft.organizerId,
           note: editDraft.note.trim(),
           repeat: editDraft.repeat,
+          notifyDefault: editDraft.notifyDefault,
         },
       })
     } else {
@@ -255,6 +261,7 @@ async function saveEdit(b: BookingWithAttendance) {
           organizerId: editDraft.organizerType === 'person' ? null : editDraft.organizerId,
           note: editDraft.note.trim(),
           createdBy: clientId.value,
+          notifyDefault: editDraft.notifyDefault,
         },
       })
     }
@@ -401,6 +408,7 @@ async function submit() {
             ? form.organizerId
             : null,
         note: form.note.trim(),
+        notifyDefault: form.notifyDefault,
         createdBy: clientId.value,
       },
     })
@@ -583,6 +591,24 @@ function roleLabel(roleId: string): string {
     if (r) return r.label
   }
   return '?'
+}
+
+async function setNotifyPref(b: BookingWithAttendance, want: boolean) {
+  if (!auth.isLoggedIn) return
+  // Ключ: серия целиком ('series:<id>') или одна бронь ('booking:<id>').
+  const prefKey = b.seriesId ? `series:${b.seriesId}` : b.id
+  // Если значение совпадает с default — удаляем персональную настройку
+  // (значит пользователь «не против дефолта»). Иначе — сохраняем явно.
+  const shouldReset = want === (b.notifyDefault !== false)
+  try {
+    const res = await $fetch<{ ok: true; enabled: boolean | null }>('/api/notify-prefs', {
+      method: 'PUT',
+      body: { eventKey: prefKey, enabled: shouldReset ? null : want },
+    })
+    b.notifyEnabled = res.enabled
+  } catch {
+    // откат визуально
+  }
 }
 
 async function toggleMyRole(b: BookingWithAttendance, roleId: string) {
@@ -787,6 +813,23 @@ const WEEKDAY_OPTIONS = [
                 >{{ r.label }}</button>
               </template>
 
+              <!-- персональная галочка уведомлений по событию -->
+              <label
+                v-if="auth.isLoggedIn && push.subscribed.value"
+                class="notify-check"
+                :title="(b.notifyEnabled ?? b.notifyDefault) ? 'уведомление включено' : 'уведомление выключено'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="(b.notifyEnabled ?? b.notifyDefault)"
+                  @change="async (e) => {
+                    const want = (e.target as HTMLInputElement).checked
+                    await setNotifyPref(b, want)
+                  }"
+                >
+                <span>уведомлять</span>
+              </label>
+
               <button type="button" class="att-summary" @click="toggleAttendanceOpen(b.id)">
                 {{ attendanceSummaryLine(b) }}
                 <span class="caret">{{ openAttendance.has(b.id) ? '▾' : '▸' }}</span>
@@ -950,6 +993,13 @@ const WEEKDAY_OPTIONS = [
                   <input type="text" v-model="editDraft.note" placeholder="детали, если нужно">
                 </div>
 
+                <div class="field span-2">
+                  <label class="push-toggle">
+                    <input type="checkbox" v-model="editDraft.notifyDefault">
+                    <span>уведомлять новых пользователей по умолчанию</span>
+                  </label>
+                </div>
+
                 <!-- повтор — только для серии -->
                 <div v-if="b.seriesId && editScope==='series'" class="field span-2">
                   <label>Периодичность</label>
@@ -1108,6 +1158,14 @@ const WEEKDAY_OPTIONS = [
         <div class="field span-2">
           <label for="bk-note">Комментарий (необязательно)</label>
           <input id="bk-note" type="text" v-model="form.note" placeholder="детали, если нужно">
+        </div>
+
+        <div class="field span-2">
+          <label class="push-toggle">
+            <input type="checkbox" v-model="form.notifyDefault">
+            <span>уведомлять новых пользователей по умолчанию</span>
+          </label>
+          <div class="hint">Влияет на новых пользователей. Каждый может потом выключить у себя.</div>
         </div>
       </div>
 

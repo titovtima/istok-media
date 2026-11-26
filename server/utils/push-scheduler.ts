@@ -38,12 +38,14 @@ export async function runOnce() {
 
 // Одно предстоящее событие: единица работы для отправки push.
 interface DueEvent {
-  eventKey: string
-  date: string                  // YYYY-MM-DD
-  startTime: string             // HH:MM
+  eventKey: string              // 'booking:<id>' или 'series:<id>:<date>'
+  prefsKey: string              // 'booking:<id>' или 'series:<id>'
+  date: string
+  startTime: string
   title: string
   organizerType: 'ministry' | 'church'
   organizerId: string | null
+  notifyDefault: boolean
 }
 
 async function collectDueEvents(now: Date): Promise<DueEvent[]> {
@@ -59,8 +61,9 @@ async function collectDueEvents(now: Date): Promise<DueEvent[]> {
     title: string
     organizer_type: 'ministry' | 'church'
     organizer_id: string | null
+    notify_default: boolean
   }>(
-    `SELECT id, date, start_time::text AS start_time, title, organizer_type, organizer_id
+    `SELECT id, date, start_time::text AS start_time, title, organizer_type, organizer_id, notify_default
        FROM bookings
       WHERE cancelled_at IS NULL
         AND organizer_type IN ('ministry', 'church')
@@ -73,11 +76,13 @@ async function collectDueEvents(now: Date): Promise<DueEvent[]> {
     const eventKey = `booking:${r.id}`
     out.push({
       eventKey,
+      prefsKey: eventKey,        // 'booking:<id>'
       date: dateStr,
       startTime: r.start_time.slice(0, 5),
       title: r.title,
       organizerType: r.organizer_type,
       organizerId: r.organizer_id,
+      notifyDefault: r.notify_default !== false,
     })
   }
 
@@ -85,7 +90,8 @@ async function collectDueEvents(now: Date): Promise<DueEvent[]> {
   const series = await query<SeriesRow>(
     `SELECT id, weekday, start_time::text AS start_time, end_time::text AS end_time,
             resource, title, organizer_type, organizer_name, organizer_id, note,
-            repeat, anchor_date::text AS anchor_date, deleted_at, created_by
+            repeat, anchor_date::text AS anchor_date, deleted_at, created_by,
+            notify_default
        FROM booking_series
       WHERE deleted_at IS NULL
         AND organizer_type IN ('ministry', 'church')`,
@@ -114,11 +120,13 @@ async function collectDueEvents(now: Date): Promise<DueEvent[]> {
       if (isCancelled) continue
       out.push({
         eventKey: `series:${s.id}:${date}`,
+        prefsKey: `series:${s.id}`,
         date,
         startTime: s.start_time.slice(0, 5),
         title: s.title,
         organizerType: s.organizer_type as 'ministry' | 'church',
         organizerId: s.organizer_id,
+        notifyDefault: (s as any).notify_default !== false,
       })
     }
   }
@@ -175,9 +183,24 @@ async function processDueEvents() {
     )
     const sentSet = new Set(alreadySent.map(x => x.user_id))
 
+    // Персональные настройки получателей для этого prefsKey.
+    const prefRows = await query<{ user_id: string; enabled: boolean }>(
+      `SELECT user_id, enabled FROM notify_prefs
+        WHERE event_key = $1 AND user_id = ANY($2::text[])`,
+      [ev.prefsKey, recipients.map(r => r.user_id)],
+    )
+    const prefMap = new Map(prefRows.map(p => [p.user_id, p.enabled]))
+
     for (const r of recipients) {
       if (sentSet.has(r.user_id)) continue
       if (attendedSet.has(r.login)) continue
+
+      // Итоговое значение уведомления:
+      //   явная настройка (prefMap) перевешивает; иначе notifyDefault.
+      const effective = prefMap.has(r.user_id)
+        ? prefMap.get(r.user_id)!
+        : ev.notifyDefault
+      if (!effective) continue
 
       const count = await sendPushToUser(r.user_id, {
         title: 'Напоминание о мероприятии',
@@ -186,7 +209,6 @@ async function processDueEvents() {
         tag: ev.eventKey,
       })
 
-      // Помечаем как отправленное.
       await query(
         `INSERT INTO push_notifications_sent (event_key, user_id, date)
          VALUES ($1, $2, $3)

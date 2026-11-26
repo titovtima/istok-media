@@ -5,6 +5,7 @@ import { userInGroup, getGroupLabel } from '~~/server/utils/groups'
 import type { BookingResource, OrganizerType, SeriesRepeat } from '~~/shared/types'
 
 interface Body {
+  notifyDefault?: boolean
   weekday?: number
   start?: string
   end?: string
@@ -109,6 +110,10 @@ export default defineEventHandler(async (event) => {
   if (body.note !== undefined) {
     sets.push(`note = $${i++}`); params.push(body.note)
   }
+  if (body.notifyDefault !== undefined) {
+    sets.push(`notify_default = $${i++}`); params.push(!!body.notifyDefault)
+  }
+
   if (body.repeat !== undefined) {
     if (!REPEATS.includes(body.repeat)) throw createError({ statusCode: 400, statusMessage: 'invalid repeat' })
     sets.push(`repeat = $${i++}`); params.push(body.repeat)

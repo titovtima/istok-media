@@ -642,3 +642,14 @@ footer{text-align:center; color:var(--text-dim); font-size:11.5px; font-family:'
   color:var(--text); cursor:pointer;
 }
 .push-toggle input{ accent-color:var(--accent); }
+
+
+/* ---- галочка уведомления в карточке события ---- */
+.notify-check{
+  display:inline-flex; align-items:center; gap:6px;
+  font-family:'Anonymous Pro',monospace; font-size:11.5px;
+  color:var(--text-dim); cursor:pointer;
+  padding:2px 4px; margin-left:4px;
+}
+.notify-check input{ accent-color:var(--accent); }
+.notify-check span{ text-transform:lowercase; }

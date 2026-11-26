@@ -24,6 +24,7 @@ interface BookingRow {
   note: string
   created_by: string | null
   cancelled_at: Date | null
+  notify_default: boolean
 }
 
 interface AttRow {
@@ -46,7 +47,8 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
 
   const bookingRows = await query<BookingRow>(
     `SELECT id, date, start_time, end_time, resource, title,
-            organizer_type, organizer_name, organizer_id, note, created_by, cancelled_at
+            organizer_type, organizer_name, organizer_id, note, created_by, cancelled_at,
+            notify_default
        FROM bookings
       WHERE date >= $1 AND date <= $2
       ORDER BY date, start_time`,
@@ -56,7 +58,8 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
   const seriesRows = await query<SeriesRow>(
     `SELECT id, weekday, start_time, end_time, resource, title,
             organizer_type, organizer_name, organizer_id, note,
-            repeat, anchor_date::text AS anchor_date, deleted_at, created_by
+            repeat, anchor_date::text AS anchor_date, deleted_at, created_by,
+            notify_default
        FROM booking_series
       WHERE deleted_at IS NULL
         AND anchor_date <= $1
@@ -98,6 +101,8 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
         id: seriesEventKey(s.id, date),
         seriesId: s.id,
         date,
+        notifyDefault: (s as any).notify_default !== false,
+        notifyEnabled: null,
         start: startNorm,
         end: normalizeTime(s.end_time),
         resource: s.resource,
@@ -116,6 +121,8 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
     ...bookingRows.map<BookingRecord>(b => ({
       id: bookingEventKey(b.id),
       seriesId: null,
+      notifyDefault: b.notify_default !== false,
+      notifyEnabled: null,
       date: isoDate(b.date),
       start: normalizeTime(b.start_time),
       end: normalizeTime(b.end_time),
@@ -130,6 +137,28 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
     })),
     ...expanded,
   ]
+
+  // Заполним персональные настройки уведомлений, если пользователь залогинен.
+  const me = await getUserFromEvent(event)
+  if (me && records.length) {
+    // Для серии берём prefs по 'series:<id>', для разовых — 'booking:<id>'.
+    const prefKeys = records.map(r =>
+      r.seriesId ? `series:${r.seriesId}` : r.id
+    )
+    const uniq = Array.from(new Set(prefKeys))
+    const placeholders = uniq.map((_, i) => `$${i + 2}`).join(', ')
+    const prefs = await query<{ event_key: string; enabled: boolean }>(
+      `SELECT event_key, enabled FROM notify_prefs
+        WHERE user_id = $1 AND event_key IN (${placeholders})`,
+      [me.id, ...uniq],
+    )
+    const prefMap = new Map(prefs.map(p => [p.event_key, p.enabled]))
+    for (let i = 0; i < records.length; i++) {
+      const key = prefKeys[i]
+      const v = prefMap.get(key)
+      records[i].notifyEnabled = v === undefined ? null : v
+    }
+  }
 
   const eventKeys = records.map(r => r.id)
   let attRows: AttRow[] = []

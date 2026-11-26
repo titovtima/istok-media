@@ -70,7 +70,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   cancelled_at   TIMESTAMPTZ,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (start_time < end_time)
+  CHECK (start_time < end_time),
+  notify_default BOOLEAN NOT NULL DEFAULT true
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_date     ON bookings(date);
 CREATE INDEX IF NOT EXISTS idx_bookings_resource ON bookings(resource);
@@ -92,7 +93,8 @@ CREATE TABLE IF NOT EXISTS booking_series (
   deleted_at     TIMESTAMPTZ,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (start_time < end_time)
+  CHECK (start_time < end_time),
+  notify_default BOOLEAN NOT NULL DEFAULT true
 );
 CREATE INDEX IF NOT EXISTS idx_series_weekday ON booking_series(weekday);
 
@@ -182,7 +184,18 @@ CREATE TABLE IF NOT EXISTS push_notifications_sent (
   PRIMARY KEY (event_key, user_id)
 );
 
+
+CREATE TABLE IF NOT EXISTS notify_prefs (
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_key  TEXT NOT NULL,
+  enabled    BOOLEAN NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, event_key)
+);
+CREATE INDEX IF NOT EXISTS idx_notify_prefs_user ON notify_prefs(user_id);
+
 -- ---------- Сиды (идемпотентно) ----------
+
 
 
 

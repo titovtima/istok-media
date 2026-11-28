@@ -442,7 +442,7 @@ async function submit() {
         createdBy: clientId.value,
       },
     })
-    formMsg.value = form.mode === 'single' ? 'Бронь добавлена.' : 'Регулярная бронь добавлена.'
+    formMsg.value = form.mode === 'single' ? 'Мероприятие добавлено.' : 'Регулярное мероприятие добавлено.'
     formMsgKind.value = 'ok'
     form.title = ''
     form.note = ''
@@ -451,7 +451,7 @@ async function submit() {
     pendingConfirm.value = false
     await loadRange()
   } catch (e: any) {
-    setErr(e?.data?.statusMessage || 'Не удалось сохранить бронь.')
+    setErr(e?.data?.statusMessage || 'Не удалось сохранить мероприятие.')
   }
 }
 
@@ -464,7 +464,7 @@ async function cancelBooking(b: BookingWithAttendance) {
     if (!confirm('Отменить это собрание только на выбранную дату? Его можно будет вернуть.')) return
     await $fetch(`/api/series/${b.seriesId}/skip`, { method: 'POST', body: { date: b.date } })
   } else {
-    if (!confirm('Удалить это бронирование? Оно исчезнет совсем.')) return
+    if (!confirm('Удалить это мероприятие? Оно исчезнет совсем.')) return
     const id = b.id.slice('booking:'.length)
     await $fetch(`/api/bookings/${id}`, { method: 'DELETE' })
   }
@@ -755,7 +755,7 @@ const WEEKDAY_OPTIONS = [
 <div class="wrap">
     <div>
       <BrandBar />
-      <h1>Календарь залов и студии</h1>
+      <h1>Календарь мероприятий</h1>
       <p class="subtitle">
         Бронирование малого зала, большого зала и студии. Разово или регулярно.
         Можно отметить своё присутствие — или присутствие другого человека,
@@ -812,7 +812,7 @@ const WEEKDAY_OPTIONS = [
         <button type="button" class="res-studio" :aria-pressed="filter==='studio'" @click="filter='studio'">студия</button>
       </div>
 
-      <div v-if="!grouped.length" class="day-empty">На эту неделю броней нет.</div>
+      <div v-if="!grouped.length" class="day-empty">На эту неделю мероприятий нет.</div>
 
       <div v-for="g in grouped" :key="g.date" class="day-group">
         <div class="day-heading">
@@ -1105,7 +1105,7 @@ const WEEKDAY_OPTIONS = [
                   v-if="!b.seriesId && canDeleteBooking(b)"
                   type="button"
                   class="icon-btn"
-                  title="Удалить бронь"
+                  title="Удалить мероприятие"
                   @click="cancelBooking(b)"
                 >✕ удалить</button>
 
@@ -1143,10 +1143,10 @@ const WEEKDAY_OPTIONS = [
 
     <!-- ---------- Форма (снизу) ---------- -->
     <div v-if="mounted && auth.loaded && auth.isLoggedIn" class="card">
-      <h2>Новая бронь</h2>
+      <h2>Новое мероприятие</h2>
       <div class="form-grid">
         <div class="field span-2">
-          <label>Тип брони</label>
+          <label>Тип мероприятия</label>
           <div class="pill-group">
             <button type="button" :aria-pressed="form.mode==='single'" @click="form.mode='single'">разово</button>
             <button type="button" :aria-pressed="form.mode==='weekly'" @click="form.mode='weekly'">каждую неделю</button>
@@ -1192,7 +1192,7 @@ const WEEKDAY_OPTIONS = [
               type="button"
               :aria-pressed="form.organizerType === t ? 'true' : 'false'"
               :disabled="t === 'church' && !(mounted && auth.loaded && auth.user?.isAdmin)"
-              :title="t === 'church' && !(mounted && auth.loaded && auth.user?.isAdmin) ? 'только администратор может создавать брони от имени церкви' : ''"
+              :title="t === 'church' && !(mounted && auth.loaded && auth.user?.isAdmin) ? 'только администратор может создавать мероприятия от имени церкви' : ''"
               @click="form.organizerType = t"
             >{{ ORGANIZER_LABEL[t] }}</button>
           </div>
@@ -1278,12 +1278,12 @@ const WEEKDAY_OPTIONS = [
           :class="{ 'warn-btn': pendingConfirm }"
           @click="submit"
         >
-          {{ pendingConfirm ? 'всё равно добавить' : 'добавить бронь' }}
+          {{ pendingConfirm ? 'всё равно добавить' : 'добавить мероприятие' }}
         </button>
         <span class="form-msg" :class="formMsgKind">{{ formMsg }}</span>
       </div>
     </div>
 
-    <footer>брони синхронизируются между всеми устройствами команды</footer>
+    <footer>мероприятия синхронизируются между всеми устройствами команды</footer>
   </div>
 </template>

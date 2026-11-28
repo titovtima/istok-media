@@ -18,20 +18,20 @@ const socket = useChecklistSocket()
     </div>
 
     <nav class="home-menu">
+      <NuxtLink to="/calendar" class="menu-card">
+        <div class="menu-title">Календарь мероприятий</div>
+        <div class="menu-desc">
+          Бронирование малого зала, большого зала и студии. Регулярные мероприятия,
+          отмена на конкретную дату, отметки присутствия.
+        </div>
+        <div class="menu-arrow" aria-hidden="true">→</div>
+      </NuxtLink>
+
       <NuxtLink to="/checklist" class="menu-card">
         <div class="menu-title">Чеклист</div>
         <div class="menu-desc">
           Чек-лист технической готовности перед собранием. Отметки синхронизируются
           между устройствами команды в реальном времени.
-        </div>
-        <div class="menu-arrow" aria-hidden="true">→</div>
-      </NuxtLink>
-
-      <NuxtLink to="/calendar" class="menu-card">
-        <div class="menu-title">Календарь залов и студии</div>
-        <div class="menu-desc">
-          Бронирование малого зала, большого зала и студии. Регулярные брони,
-          отмена на конкретную дату, отметки присутствия.
         </div>
         <div class="menu-arrow" aria-hidden="true">→</div>
       </NuxtLink>

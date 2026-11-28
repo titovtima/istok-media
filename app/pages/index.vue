@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAuthStore } from '~/stores/auth'
+const auth = useAuthStore()
 useHead({ title: 'Медиаслужение' })
 import { useChecklistSocket } from '~/composables/useChecklistSocket'
 
@@ -41,6 +43,28 @@ const socket = useChecklistSocket()
         </div>
         <div class="menu-arrow" aria-hidden="true">→</div>
       </NuxtLink>
+      <ClientOnly>
+        <template v-if="auth.isLoggedIn">
+          <NuxtLink to="/users" class="menu-card">
+            <div class="menu-title">Пользователи</div>
+            <div class="menu-desc">
+              Список всех, кто зарегистрировался в системе. Управление правами
+              администратора доступно только админам.
+            </div>
+            <div class="menu-arrow" aria-hidden="true">→</div>
+          </NuxtLink>
+
+          <NuxtLink to="/groups" class="menu-card">
+            <div class="menu-title">Группы служений</div>
+            <div class="menu-desc">
+              Служения церкви: прославление, медиа, порядок, уборка и другие.
+              Вступить может любой зарегистрированный. Участники могут управлять
+              ролями и создавать брони от имени своего служения.
+            </div>
+            <div class="menu-arrow" aria-hidden="true">→</div>
+          </NuxtLink>
+        </template>
+      </ClientOnly>
     </nav>
 
     <div class="ws-status" :data-on="socket.isConnected.value ? 'true' : 'false'">

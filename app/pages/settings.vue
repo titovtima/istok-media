@@ -6,6 +6,15 @@ import { useAuthStore } from '~/stores/auth'
 const auth = useAuthStore()
 const router = useRouter()
 
+
+async function doLogout() {
+  await auth.logout()
+  try {
+    const { resetActorOverride } = await import('~/composables/useActor')
+    resetActorOverride()
+  } catch {}
+  await router.push('/')
+}
 // Если не залогинен — отправляем на /login
 onMounted(() => {
   if (auth.loaded && !auth.isLoggedIn) {
@@ -270,6 +279,18 @@ async function savePassword() {
         <button type="button" class="submit-btn warn-btn" @click="revokeAll">
           выйти со всех устройств, кроме этого
         </button>
+      </div>
+    </div>
+
+    
+    <div class="card" v-if="auth.isLoggedIn">
+      <h2>Выход</h2>
+      <p class="hint" style="margin:0 0 12px;">
+        Завершить сессию на этом устройстве. Другие устройства останутся в системе —
+        их можно отозвать в блоке «Активные сессии» выше.
+      </p>
+      <div class="submit-row">
+        <button type="button" class="submit-btn warn-btn" @click="doLogout">выйти</button>
       </div>
     </div>
 

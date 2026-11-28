@@ -149,6 +149,7 @@ export interface BookingRecord {
   organizerName: string
   organizerId: string | null
   note: string
+  outfit: string
   cancelled: boolean         // отменено (для series-развёртки — на конкретную дату)
   cancelledSeries?: boolean  // вся серия отменена — показываем только для инфо
   createdBy?: string | null

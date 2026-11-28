@@ -83,6 +83,7 @@ const form = reactive({
   organizerName: '',
   organizerId: null as string | null,
   note: '',
+  outfit: '',
   notifyDefault: true,
 })
 const formMsg = ref('')
@@ -156,6 +157,7 @@ const editDraft = reactive({
   organizerName: '',
   organizerId: null as string | null,
   note: '',
+  outfit: '',
   weekday: 0,
   repeat: 'weekly' as 'weekly' | 'biweekly',
   notifyDefault: true,
@@ -186,6 +188,7 @@ function startEdit(b: BookingWithAttendance) {
     editDraft.organizerName = b.organizerName
     editDraft.organizerId = b.organizerId
     editDraft.note = b.note
+    editDraft.outfit = b.outfit || ''
     editDraft.notifyDefault = b.notifyDefault !== false
     // Прочитаем настоящий repeat серии с сервера
     $fetch<{ repeat: 'weekly' | 'biweekly' }>(`/api/series/${b.seriesId}`)
@@ -202,6 +205,7 @@ function startEdit(b: BookingWithAttendance) {
     editDraft.organizerName = b.organizerName
     editDraft.organizerId = b.organizerId
     editDraft.note = b.note
+    editDraft.outfit = b.outfit || ''
     editDraft.notifyDefault = b.notifyDefault !== false
   }
 }
@@ -278,6 +282,17 @@ async function saveEdit(b: BookingWithAttendance) {
           notifyDefault: editDraft.notifyDefault,
         },
       })
+    }
+    // Цвет прославления сохраняется отдельно — на конкретную дату.
+    const outfitVal = (editDraft.outfit || '').trim()
+    if (outfitVal !== (b.outfit || '')) {
+      try {
+        await $fetch('/api/bookings/outfit', {
+          method: 'PUT',
+          body: { eventKey: b.id, outfit: outfitVal },
+        })
+        b.outfit = outfitVal
+      } catch { /* не блокируем сохранение остального */ }
     }
     cancelEdit()
     await loadRange()
@@ -422,6 +437,7 @@ async function submit() {
             ? form.organizerId
             : null,
         note: form.note.trim(),
+        outfit: form.outfit.trim(),
         notifyDefault: form.notifyDefault,
         createdBy: clientId.value,
       },
@@ -430,6 +446,7 @@ async function submit() {
     formMsgKind.value = 'ok'
     form.title = ''
     form.note = ''
+    form.outfit = ''
     conflictList.value = []
     pendingConfirm.value = false
     await loadRange()
@@ -549,6 +566,35 @@ const grouped = computed(() => groupByDate(visibleDays.value))
 //     брони и серии от имени церкви;
 //   · админ — может всё;
 //   · аноним — не может ничего редактировать/удалять.
+// --- цвет прославления: локальные драфты и сохранение (на конкретную дату) ---
+const outfitDraft = ref<Record<string, string>>({})
+const outfitMsg = ref<Record<string, string>>({})
+const outfitMsgKind = ref<Record<string, '' | 'ok' | 'error'>>({})
+
+async function saveOutfit(b: BookingWithAttendance, rawValue: string) {
+  const value = (rawValue || '').trim()
+  const prev = b.outfit || ''
+  if (value === prev) return
+  outfitMsg.value[b.id] = ''
+  outfitMsgKind.value[b.id] = ''
+  b.outfit = value
+  try {
+    await $fetch('/api/bookings/outfit', {
+      method: 'PUT',
+      body: { eventKey: b.id, outfit: value },
+    })
+    outfitMsg.value[b.id] = 'сохранено'
+    outfitMsgKind.value[b.id] = 'ok'
+    setTimeout(() => {
+      if (outfitMsgKind.value[b.id] === 'ok') outfitMsg.value[b.id] = ''
+    }, 1500)
+  } catch (e: any) {
+    b.outfit = prev
+    outfitMsg.value[b.id] = e?.data?.statusMessage || 'не удалось сохранить'
+    outfitMsgKind.value[b.id] = 'error'
+  }
+}
+
 function canModify(b: BookingWithAttendance): boolean {
   if (!mounted.value) return false
   if (!auth.loaded) return false
@@ -794,6 +840,7 @@ const WEEKDAY_OPTIONS = [
               <span class="booking-title" :class="{ 'strike': b.cancelled }">{{ b.title }}</span>
               <span v-if="b.seriesId && !b.cancelled" class="series-tag">регулярно</span>
               <span v-if="b.cancelled && b.seriesId" class="cancelled-tag">отменено на эту дату</span>
+              <span v-if="b.outfit" class="outfit-tag" :title="`Цвет прославления: ${b.outfit}`">{{ b.outfit }}</span>
             </span>
             <span class="booking-org">
               {{ b.organizerName }}
@@ -897,6 +944,20 @@ const WEEKDAY_OPTIONS = [
                 <div v-if="!filterByGroup(b.attendance.yes).length && !filterByGroup(b.attendance.maybe).length && !filterByGroup(b.attendance.no).length" class="day-empty">
                   пока никто не отметился
                 </div>
+              </div>
+
+              <div v-if="!b.cancelled && auth.isLoggedIn && canEditBooking(b)" class="ev-outfit">
+                <label class="ev-outfit-label">цвет прославления:</label>
+                <input
+                  type="text"
+                  class="ev-outfit-input"
+                  :value="outfitDraft[b.id] ?? b.outfit"
+                  placeholder="напр. розовый, серый, белый"
+                  @input="outfitDraft[b.id] = ($event.target as HTMLInputElement).value"
+                  @blur="saveOutfit(b, ($event.target as HTMLInputElement).value)"
+                  @keyup.enter="saveOutfit(b, ($event.target as HTMLInputElement).value)"
+                >
+                <span v-if="outfitMsg[b.id]" class="form-msg" :class="outfitMsgKind[b.id]">{{ outfitMsg[b.id] }}</span>
               </div>
 
               <div class="ev-actions" v-if="!b.cancelled && canEditBooking(b)">
@@ -1010,6 +1071,11 @@ const WEEKDAY_OPTIONS = [
                 <div class="field span-2">
                   <label>Комментарий</label>
                   <input type="text" v-model="editDraft.note" placeholder="детали, если нужно">
+                </div>
+
+                <div class="field span-2">
+                  <label>Цвет прославления</label>
+                  <input type="text" v-model="editDraft.outfit" placeholder="напр. розовый, серый, белый">
                 </div>
 
                 <div class="field span-2">
@@ -1177,6 +1243,13 @@ const WEEKDAY_OPTIONS = [
         <div class="field span-2">
           <label for="bk-note">Комментарий (необязательно)</label>
           <input id="bk-note" type="text" v-model="form.note" placeholder="детали, если нужно">
+        </div>
+
+        <div class="field span-2">
+          <label for="bk-outfit">Цвет прославления (необязательно)</label>
+          <input id="bk-outfit" type="text" v-model="form.outfit"
+                 placeholder="напр. розовый, серый, белый">
+          <div class="hint">Видеть сможет любой, менять — только зарегистрированные.</div>
         </div>
 
         <div class="field span-2">

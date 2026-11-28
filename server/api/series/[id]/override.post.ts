@@ -14,6 +14,7 @@ interface Body {
   organizerName: string
   organizerId?: string | null
   note?: string
+  outfit?: string
   createdBy?: string | null
 }
 
@@ -105,6 +106,13 @@ export default defineEventHandler(async (event) => {
        ON CONFLICT (series_id, date) DO NOTHING`,
       [seriesId, date]
     )
+    if ((body.outfit ?? '').trim()) {
+      await query(
+        `INSERT INTO booking_outfits (event_key, outfit) VALUES ($1, $2)
+         ON CONFLICT (event_key) DO UPDATE SET outfit = EXCLUDED.outfit, updated_at = now()`,
+        [`booking:${id}`, (body.outfit ?? '').trim()],
+      )
+    }
     await query('COMMIT')
   } catch (e) {
     await query('ROLLBACK')

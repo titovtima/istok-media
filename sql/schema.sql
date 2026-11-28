@@ -23,7 +23,6 @@ CREATE TABLE IF NOT EXISTS services (
   id           TEXT PRIMARY KEY,
   date         DATE NOT NULL,
   slot         INTEGER NOT NULL DEFAULT 1 CHECK (slot >= 1),
-  outfit       TEXT NOT NULL DEFAULT '',
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (date, slot)
@@ -97,6 +96,12 @@ CREATE TABLE IF NOT EXISTS booking_series (
   notify_default BOOLEAN NOT NULL DEFAULT true
 );
 CREATE INDEX IF NOT EXISTS idx_series_weekday ON booking_series(weekday);
+
+CREATE TABLE IF NOT EXISTS booking_outfits (
+  event_key   TEXT PRIMARY KEY,
+  outfit      TEXT NOT NULL DEFAULT '',
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS booking_exceptions (
   series_id  TEXT NOT NULL REFERENCES booking_series(id) ON DELETE CASCADE,

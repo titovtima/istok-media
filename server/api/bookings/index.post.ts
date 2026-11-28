@@ -18,6 +18,7 @@ interface Body {
   organizerName: string
   organizerId?: string | null
   note?: string
+  outfit?: string
   createdBy?: string | null
 }
 
@@ -78,9 +79,17 @@ export default defineEventHandler(async (event) => {
       [
         id, date, start, end, body.resource, title,
         body.organizerType, finalOrganizerName, body.organizerId ?? null,
-        body.note ?? '', body.createdBy ?? null,
+        body.note ?? '', body.outfit ?? '', body.createdBy ?? null,
+        body.notifyDefault ?? false,
       ]
     )
+    if ((body.outfit ?? '').trim()) {
+      await query(
+        `INSERT INTO booking_outfits (event_key, outfit) VALUES ($1, $2)
+         ON CONFLICT (event_key) DO UPDATE SET outfit = EXCLUDED.outfit, updated_at = now()`,
+        [`booking:${rows[0].id}`, (body.outfit ?? '').trim()],
+      )
+    }
     broadcastToService('calendar', wsPayload)
     return { id: rows[0].id, seriesId: null }
   }
@@ -101,9 +110,17 @@ export default defineEventHandler(async (event) => {
     [
       seriesId, weekday, start, end, body.resource, title,
       body.organizerType, finalOrganizerName, body.organizerId ?? null,
-      body.note ?? '', repeat, date, body.createdBy ?? null, body.notifyDefault ?? null
+      body.note ?? '', body.outfit ?? '', repeat, date, body.createdBy ?? null,
+      body.notifyDefault ?? false,
     ]
   )
+  if ((body.outfit ?? '').trim()) {
+    await query(
+      `INSERT INTO booking_outfits (event_key, outfit) VALUES ($1, $2)
+       ON CONFLICT (event_key) DO UPDATE SET outfit = EXCLUDED.outfit, updated_at = now()`,
+      [`series:${seriesId}:${date}`, (body.outfit ?? '').trim()],
+    )
+  }
   broadcastToService('calendar', wsPayload)
   return { id: null, seriesId }
 })

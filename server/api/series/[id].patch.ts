@@ -15,6 +15,7 @@ interface Body {
   organizerName?: string
   organizerId?: string | null
   note?: string
+  outfit?: string
   repeat?: SeriesRepeat
 }
 

@@ -111,6 +111,7 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
         organizerName: s.organizer_name,
         organizerId: s.organizer_id,
         note: s.note,
+        outfit: '',
         cancelled: isCancelled,
         createdBy: s.created_by,
       })
@@ -132,6 +133,7 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
       organizerName: b.organizer_name,
       organizerId: b.organizer_id,
       note: b.note,
+      outfit: '',
       cancelled: !!b.cancelled_at,
       createdBy: b.created_by,
     })),
@@ -158,6 +160,18 @@ export default defineEventHandler(async (event): Promise<BookingWithAttendance[]
       const v = prefMap.get(key)
       records[i].notifyEnabled = v === undefined ? null : v
     }
+  }
+
+  // Цвет прославления — на конкретное мероприятие (дату).
+  if (records.length) {
+    const outfitKeys = records.map(r => r.id)
+    const outfitPh = outfitKeys.map((_, i) => `$${i + 1}`).join(', ')
+    const outfitRows = await query<{ event_key: string; outfit: string }>(
+      `SELECT event_key, outfit FROM booking_outfits WHERE event_key IN (${outfitPh})`,
+      outfitKeys,
+    )
+    const outfitMap = new Map(outfitRows.map(r => [r.event_key, r.outfit]))
+    for (const r of records) r.outfit = outfitMap.get(r.id) ?? ''
   }
 
   const eventKeys = records.map(r => r.id)

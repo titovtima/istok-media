@@ -101,7 +101,7 @@ export default defineEventHandler(async (event) => {
     [
       seriesId, weekday, start, end, body.resource, title,
       body.organizerType, finalOrganizerName, body.organizerId ?? null,
-      body.note ?? '', repeat, date, body.createdBy ?? null,
+      body.note ?? '', repeat, date, body.createdBy ?? null, body.notifyDefault ?? null
     ]
   )
   broadcastToService('calendar', wsPayload)

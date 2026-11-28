@@ -85,7 +85,6 @@ onMounted(async () => {
 // ---------- сохранение имени ----------
 function persistName() {
   accountViewerName.value = form.name.trim()
-  accountViewerName.value = form.name.trim()
   const n = form.name.trim()
   if (!n) return
   if (n !== localName.value) {
@@ -116,7 +115,6 @@ async function submit() {
         actor: actor.value,
         otherNote: form.service === 'other' ? form.otherNote.trim() : '',
         description: form.description.trim(),
-        actor: actor.value,
       },
     })
     // Дедупликация: WS-эхо может прийти раньше ответа PUT, поэтому

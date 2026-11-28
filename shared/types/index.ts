@@ -126,15 +126,6 @@ export interface WsDateServicesChanged {
   date: string
 }
 
-export type WsServerMessage =
-  | WsHello
-  | WsCheckUpdate
-  | WsServiceMetaUpdate
-  | WsPresence
-  | WsFeedbackCreated
-  | WsFeedbackUpdated
-  | WsError
-
 export type WsClientMessage = WsSubscribe
 
 
@@ -204,17 +195,6 @@ export interface WsAttendanceChanged {
   roleIds: string[]
 }
 
-export type WsServerMessage =
-  | WsHello
-  | WsCheckUpdate
-  | WsServiceMetaUpdate
-  | WsPresence
-  | WsFeedbackCreated
-  | WsFeedbackUpdated
-  | WsBookingChanged
-  | WsAttendanceChanged
-  | WsError
-
 // ---------------------------------------------------------------------------
 // Пользователи
 // ---------------------------------------------------------------------------
@@ -249,3 +229,22 @@ export interface Group {
   members: GroupMember[]
   roles: RoleItem[]
 }
+
+// ---------------------------------------------------------------------------
+// Единый union всех сообщений сервер → клиент.
+// (Раньше было два export type WsServerMessage — второй перекрывал первый,
+// из-за чего терялись WsServiceDeleted / WsDateServicesChanged /
+// WsBookingChanged / WsAttendanceChanged.)
+// ---------------------------------------------------------------------------
+export type WsServerMessage =
+  | WsHello
+  | WsCheckUpdate
+  | WsServiceMetaUpdate
+  | WsPresence
+  | WsFeedbackCreated
+  | WsFeedbackUpdated
+  | WsBookingChanged
+  | WsAttendanceChanged
+  | WsServiceDeleted
+  | WsDateServicesChanged
+  | WsError

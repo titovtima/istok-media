@@ -40,7 +40,7 @@ export default defineEventHandler(async (event): Promise<AuthUser> => {
   const rows = await query<{ id: string; email: string; login: string; full_name: string; is_admin: boolean }>(
     `INSERT INTO users (id, email, login, full_name, password_hash)
      VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, email, login, full_name, is_admin, is_admin, is_admin`,
+     RETURNING id, email, login, full_name, is_admin`,
     [id, email, login, fullName, hash]
   )
   const user = rows[0]

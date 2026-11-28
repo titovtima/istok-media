@@ -69,7 +69,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'invalid status' })
   }
 
-  // Валидация и нормализация roleIds: только роли из групп, где состоит actor.
+  
+      // Валидация и нормализация roleIds.
+      // by design: у анонимов ролей не бывает — роли валидируются по группам,
+      // а группы есть только у залогиненных пользователей.
+      // : только роли из групп, где состоит actor.
   let finalRoleIds: string[] = []
   if (!isAnonActor(actor) && Array.isArray(body.roleIds) && body.roleIds.length) {
     const actorGroups = await resolveActorGroups([actor])

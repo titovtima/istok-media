@@ -41,3 +41,10 @@
    ```sql
    ALTER TABLE feedback
      ADD COLUMN IF NOT EXISTS author_email TEXT;
+
+## Аварийные скрипты
+
+Скрипты `scripts/db-hard-fix-attendance.mjs` и `scripts/db-check-services.mjs`
+предназначены для ручного восстановления схемы/данных после инцидентов.
+Их не нужно запускать в обычном потоке — миграции из `sql/migrations/`
+уже приводят схему к актуальному виду.

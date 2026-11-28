@@ -39,6 +39,7 @@ export interface SeriesRow {
   anchor_date: string          // YYYY-MM-DD
   deleted_at: Date | null
   created_by: string | null
+  notify_default: boolean
 }
 
 export function isoDate(d: Date | string): string {

@@ -45,7 +45,7 @@ export default defineEventHandler(async (event): Promise<AuthUser> => {
 
   const rows = await query<{ id: string; email: string; login: string; full_name: string; is_admin: boolean }>(
     `UPDATE users SET ${sets.join(', ')} WHERE id = $${i}
-     RETURNING id, email, login, full_name, is_admin, is_admin, is_admin`,
+     RETURNING id, email, login, full_name, is_admin`,
     params
   )
   const u = rows[0]

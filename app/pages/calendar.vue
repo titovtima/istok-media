@@ -777,8 +777,7 @@ const WEEKDAY_OPTIONS = [
             <div class="booking-meta">
               {{ b.organizerName }}
               <span class="muted">· {{ ORGANIZER_LABEL[b.organizerType] }}</span>
-              <template v-if="b.note"> · <span class="muted">{{ b.note }}</span>
-</template>
+              <template v-if="b.note"> · <span class="muted">{{ b.note }}</span></template>
             </div>
 
             <!-- Присутствие -->

@@ -1,41 +1,63 @@
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '~/stores/auth'
 
-// override имени — только на сессию вкладки. Сбрасывается при перезагрузке.
+// ---------------------------------------------------------------------------
+// Единственный источник правды об имени пользователя во всём приложении.
+//
+//   displayName:
+//     • залогинен + override пуст  → full_name из аккаунта
+//     • залогинен + override есть   → override (на текущую вкладку)
+//     • не залогинен                → localStorage.mc_name (реактивно)
+//
+//   actor:
+//     • залогинен и displayName == full_name → login
+//     • залогинен, но override другое имя    → anon:<override>
+//     • не залогинен                          → anon:<displayName>
+//
+// override сбрасывается при смене auth.isLoggedIn, чтобы при разлогине
+// и последующем входе имя снова бралось из аккаунта.
+// ---------------------------------------------------------------------------
+
+const NAME_KEY = 'mc_name'
+
+// override — только на текущую сессию вкладки. Перезагрузка страницы сбрасывает.
 const override = ref<string | null>(null)
 
 export function useActor() {
   const auth = useAuthStore()
 
-  // displayName: то, что в поле «Кто...».
-  //   • залогинен + override пуст → full_name из аккаунта
-  //   • залогинен + override есть → override
-  //   • не залогинен → localStorage mc_name
+  // Локальное имя из localStorage, реактивно.
+  // На сервере — пустая строка (SSR не должен зависеть от localStorage).
+  const fromStorage = ref('')
+
+  if (import.meta.client && !auth.isLoggedIn) {
+    try { fromStorage.value = localStorage.getItem(NAME_KEY) || '' } catch { /* приватный режим */ }
+  }
+
   const displayName = computed<string>({
     get() {
-      if (auth.isLoggedIn) return override.value ?? (auth.user?.fullName || '')
-      if (import.meta.client) {
-        try { return localStorage.getItem('mc_name') || '' } catch {}
+      if (auth.isLoggedIn) {
+        return override.value ?? (auth.user?.fullName || '')
       }
-      return ''
+      return fromStorage.value
     },
     set(v: string) {
-      const n = v.trim()
+      const n = (v || '').trim()
       if (auth.isLoggedIn) {
+        // override — только на вкладку. Пустое значение = «как в аккаунте».
         override.value = n || (auth.user?.fullName || '')
-      } else if (import.meta.client) {
-        try {
-          if (n) localStorage.setItem('mc_name', n)
-          else localStorage.removeItem('mc_name')
-        } catch {}
+      } else {
+        fromStorage.value = n
+        if (import.meta.client) {
+          try {
+            if (n) localStorage.setItem(NAME_KEY, n)
+            else localStorage.removeItem(NAME_KEY)
+          } catch { /* приватный режим */ }
+        }
       }
     },
   })
 
-  // actor:
-  //   • залогинен и displayName совпадает с full_name → login
-  //   • залогинен, но override другое имя → anon:<override>
-  //   • не залогинен → anon:<displayName>
   const actor = computed<string>(() => {
     const dn = displayName.value.trim()
     if (auth.isLoggedIn && auth.user) {
@@ -45,13 +67,25 @@ export function useActor() {
     return 'anon:' + (dn || 'unknown')
   })
 
-  function resetOverride() {
-    override.value = null
-  }
+  // При смене auth.isLoggedIn — сбрасываем override и перечитываем localStorage.
+  watch(
+    () => auth.isLoggedIn,
+    (loggedIn) => {
+      override.value = null
+      if (import.meta.client && !loggedIn) {
+        try { fromStorage.value = localStorage.getItem(NAME_KEY) || '' } catch {}
+      }
+    },
+  )
 
   return { actor, displayName, resetOverride }
 }
 
+function resetOverride() {
+  override.value = null
+}
+
+// Используется, например, в BrandBar.vue при логауте.
 export function resetActorOverride() {
   override.value = null
 }

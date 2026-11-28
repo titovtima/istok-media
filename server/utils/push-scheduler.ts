@@ -212,7 +212,7 @@ async function processDueEvents() {
       await query(
         `INSERT INTO push_notifications_sent (event_key, user_id, date)
          VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT (event_key, user_id) DO NOTHING`,
         [ev.eventKey, r.user_id, ev.date],
       )
 

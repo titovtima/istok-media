@@ -18,7 +18,7 @@ export default defineEventHandler(async (event): Promise<AuthUser> => {
   const rows = await query<{
     id: string; email: string; login: string; full_name: string; password_hash: string; is_admin: boolean; is_admin: boolean; is_admin: boolean
   }>(
-    `SELECT id, email, login, full_name, password_hash, is_admin, is_admin, is_admin
+    `SELECT id, email, login, full_name, password_hash, is_admin
        FROM users
       WHERE login = $1 OR email = $1
       LIMIT 1`,

@@ -17,6 +17,7 @@ const subscribedServiceId = ref<string | null>(null)
 const isConnected = ref(false)
 const reconnectAttempts = ref(0)
 const peersCount = ref(0)
+const peersByService = ref<Record<string, number>>({})
 
 function resolveUrl(): string {
   const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
@@ -45,7 +46,10 @@ function open() {
     let msg: WsServerMessage | null = null
     try { msg = JSON.parse(ev.data as string) as WsServerMessage } catch { return }
     if (!msg) return
-    if (msg.type === 'presence') peersCount.value = msg.count
+    if (msg.type === "presence") {
+      peersCount.value = msg.count
+      if (msg.serviceId) peersByService.value[msg.serviceId] = msg.count
+    }
     for (const h of handlers) {
       try { h(msg) } catch (e) { console.error('[ws] handler error', e) }
     }
@@ -96,6 +100,7 @@ export function useChecklistSocket() {
     // readonly, чтобы потребители случайно не перезаписывали
     isConnected: readonly(isConnected),
     peersCount: readonly(peersCount),
+    peersByService: readonly(peersByService),
     subscribe,
     onMessage,
   }

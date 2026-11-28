@@ -653,3 +653,82 @@ footer{text-align:center; color:var(--text-dim); font-size:11.5px; font-family:'
 }
 .notify-check input{ accent-color:var(--accent); }
 .notify-check span{ text-transform:lowercase; }
+
+/* ---- booking collapse (свёрнутый/развёрнутый вид) ---- */
+.booking-row{
+  display:flex; flex-direction:column; gap:0;
+  padding:0; border-top:1px solid var(--border);
+}
+.booking-row:first-of-type{ border-top:none; }
+.booking-row.cancelled{ opacity:.55; }
+
+.booking-head{
+  all:unset;
+  display:grid;
+  grid-template-columns:auto auto 1fr auto;
+  align-items:center;
+  gap:10px;
+  padding:9px 4px;
+  cursor:pointer;
+  border-radius:6px;
+}
+.booking-head:hover{ background:var(--surface-2); }
+.booking-head:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+.booking-chevron{
+  font-family:'Anonymous Pro',monospace; font-size:13px; color:var(--text-dim);
+  width:14px; text-align:center; flex:none;
+}
+.booking-head .booking-time{
+  font-family:'Anonymous Pro',monospace; font-size:13px; color:var(--text-dim);
+  white-space:nowrap; min-width:92px;
+}
+.booking-head-main{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  min-width:0;
+}
+.booking-org{
+  font-size:12.5px; color:var(--text-dim); text-align:right; white-space:nowrap;
+}
+.booking-org .muted{ color:var(--text-dim); }
+
+.booking-body{ padding:0 4px 6px 28px; }
+.booking-body > .attendance{ margin-top:2px; }
+.att-summary-static{
+  font-family:'Anonymous Pro',monospace; font-size:11.5px; color:var(--text-dim);
+  padding:2px 4px;
+}
+
+.ev-details{
+  margin-top:8px; padding:10px 12px;
+  background:var(--surface-2);
+  border-radius:8px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.ev-note{ font-size:13px; color:var(--text); line-height:1.45; }
+.ev-note .muted{ color:var(--text-dim); }
+.ev-roles{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.ev-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+
+.edit-danger-row{
+  display:flex; gap:6px; flex-wrap:wrap;
+  padding-top:8px; margin-top:4px;
+  border-top:1px dashed var(--border);
+}
+.edit-danger-row .icon-btn{ color:var(--warn); border-color:var(--warn); }
+.edit-danger-row .icon-btn.icon-restore{ color:var(--good); border-color:var(--good); }
+.edit-danger-row .icon-btn:hover{ background:var(--surface); }
+
+@media (max-width:560px){
+  .booking-head{
+    grid-template-columns:auto auto 1fr;
+    grid-template-areas:
+      "chev time main"
+      ".    .    org";
+  }
+  .booking-chevron{ grid-area:chev; }
+  .booking-head .booking-time{ grid-area:time; }
+  .booking-head-main{ grid-area:main; }
+  .booking-org{ grid-area:org; text-align:left; }
+  .booking-body{ padding-left:18px; }
+}

@@ -119,12 +119,20 @@ const visibleDays = computed(() => {
   return days.value.filter(d => d.resource === filter.value)
 })
 
-const openAttendance = ref<Set<string>>(new Set())
-function toggleAttendanceOpen(id: string) {
-  const s = new Set(openAttendance.value)
-  if (s.has(id)) s.delete(id); else s.add(id)
-  openAttendance.value = s
-}
+
+  // Какие мероприятия сейчас развёрнуты. По умолчанию все свёрнуты.
+  const expandedEvents = ref<Set<string>>(new Set())
+
+
+  function toggleExpanded(id: string) {
+    const s = new Set(expandedEvents.value)
+    if (s.has(id)) s.delete(id); else s.add(id)
+    expandedEvents.value = s
+  }
+  function isExpanded(id: string): boolean {
+    return expandedEvents.value.has(id)
+  }
+
 
 // ---------------- Редактирование ----------------
 // editId — id той брони, которая сейчас редактируется (или null).
@@ -154,6 +162,12 @@ const editDraft = reactive({
 })
 
 function startEdit(b: BookingWithAttendance) {
+    // Автоматически разворачиваем, чтобы редактор был виден.
+    if (!expandedEvents.value.has(b.id)) {
+      const _s = new Set(expandedEvents.value)
+      _s.add(b.id)
+      expandedEvents.value = _s
+    }
   editId.value = b.id
   editMsg.value = ''
   editMsgKind.value = ''
@@ -764,23 +778,30 @@ const WEEKDAY_OPTIONS = [
           v-for="b in g.items"
           :key="b.id"
           class="booking-row"
-          :class="{ cancelled: b.cancelled }"
+          :class="{ cancelled: b.cancelled, expanded: isExpanded(b.id) }"
         >
-          <div class="booking-time">{{ b.start }}–{{ b.end }}</div>
-          <div class="booking-body">
-            <div class="booking-top">
+          <button
+            type="button"
+            class="booking-head"
+            :aria-expanded="isExpanded(b.id) ? 'true' : 'false'"
+            :aria-controls="`ev-details-${b.id}`"
+            @click="toggleExpanded(b.id)"
+          >
+            <span class="booking-chevron" aria-hidden="true">{{ isExpanded(b.id) ? '▾' : '▸' }}</span>
+            <span class="booking-time">{{ b.start }}–{{ b.end }}</span>
+            <span class="booking-head-main">
               <span class="res-tag" :class="'res-' + b.resource">{{ RESOURCE_LABEL[b.resource] }}</span>
               <span class="booking-title" :class="{ 'strike': b.cancelled }">{{ b.title }}</span>
               <span v-if="b.seriesId && !b.cancelled" class="series-tag">регулярно</span>
               <span v-if="b.cancelled && b.seriesId" class="cancelled-tag">отменено на эту дату</span>
-            </div>
-            <div class="booking-meta">
+            </span>
+            <span class="booking-org">
               {{ b.organizerName }}
               <span class="muted">· {{ ORGANIZER_LABEL[b.organizerType] }}</span>
-              <template v-if="b.note"> · <span class="muted">{{ b.note }}</span></template>
-            </div>
+            </span>
+          </button>
 
-            <!-- Присутствие -->
+          <div class="booking-body">
             <div class="attendance" v-if="!b.cancelled">
               <button
                 type="button" class="att-btn att-yes"
@@ -798,8 +819,24 @@ const WEEKDAY_OPTIONS = [
                 @click="setAttendance(b, 'no')" title="не будет"
               >−</button>
 
-              <!-- роль(и) на мероприятии — только для залогиненных с активной отметкой -->
-              <template v-if="auth.isLoggedIn && b.attendance.mine && availableRolesForMe.length">
+              <span class="att-summary-static">
+                {{ attendanceSummaryLine(b) }}
+              </span>
+            </div>
+
+            <div
+              v-if="isExpanded(b.id)"
+              :id="`ev-details-${b.id}`"
+              class="ev-details"
+            >
+              <div v-if="b.note" class="ev-note">
+                <span class="muted">комментарий:</span> {{ b.note }}
+              </div>
+
+              <div
+                v-if="auth.isLoggedIn && (b.attendance.mine === 'yes' || b.attendance.mine === 'maybe') && availableRolesForMe.length"
+                class="ev-roles"
+              >
                 <span class="att-role-label">роли:</span>
                 <button
                   v-for="r in availableRolesForMe"
@@ -810,9 +847,8 @@ const WEEKDAY_OPTIONS = [
                   :title="`${r.groupLabel} · ${r.label}`"
                   @click="toggleMyRole(b, r.id)"
                 >{{ r.label }}</button>
-              </template>
+              </div>
 
-              <!-- персональная галочка уведомлений по событию -->
               <label
                 v-if="auth.isLoggedIn && push.subscribed.value"
                 class="notify-check"
@@ -829,65 +865,51 @@ const WEEKDAY_OPTIONS = [
                 <span>уведомлять</span>
               </label>
 
-              <button type="button" class="att-summary" @click="toggleAttendanceOpen(b.id)">
-                {{ attendanceSummaryLine(b) }}
-                <span class="caret">{{ openAttendance.has(b.id) ? '▾' : '▸' }}</span>
-              </button>
-            </div>
+              <div class="att-detail">
+                <div class="att-filter">
+                  <button
+                    type="button"
+                    class="att-filter-btn"
+                    :aria-pressed="attendanceFilter === 'all' ? 'true' : 'false'"
+                    @click="attendanceFilter = 'all'"
+                  >все</button>
+                  <button
+                    v-for="g2 in groupsAll"
+                    :key="g2.id"
+                    type="button"
+                    class="att-filter-btn"
+                    :aria-pressed="attendanceFilter === g2.id ? 'true' : 'false'"
+                    @click="attendanceFilter = g2.id"
+                  >{{ g2.label }}</button>
+                </div>
+                <div v-if="filterByGroup(b.attendance.yes).length" class="att-group">
+                  <span class="att-group-title att-yes-title">будут</span>
+                  <span class="att-names">{{ filterByGroup(b.attendance.yes).map(displayWithRoles).join(', ') }}</span>
+                </div>
+                <div v-if="filterByGroup(b.attendance.maybe).length" class="att-group">
+                  <span class="att-group-title att-maybe-title">под вопросом</span>
+                  <span class="att-names">{{ filterByGroup(b.attendance.maybe).map(displayWithRoles).join(', ') }}</span>
+                </div>
+                <div v-if="filterByGroup(b.attendance.no).length" class="att-group">
+                  <span class="att-group-title att-no-title">не будут</span>
+                  <span class="att-names">{{ filterByGroup(b.attendance.no).map(displayWithRoles).join(', ') }}</span>
+                </div>
+                <div v-if="!filterByGroup(b.attendance.yes).length && !filterByGroup(b.attendance.maybe).length && !filterByGroup(b.attendance.no).length" class="day-empty">
+                  пока никто не отметился
+                </div>
+              </div>
 
-            <!-- Действия -->
-            <div class="actions-row" v-if="(!b.cancelled || b.seriesId) && (
-              (!b.seriesId && canDeleteBooking(b)) ||
-              (b.seriesId && !b.cancelled && (canSkipSeries(b) || canCancelSeries(b))) ||
-              (b.seriesId && b.cancelled && canRestoreSeries(b)) ||
-              (!b.cancelled && canEditBooking(b))
-            )">
-              <button
-                v-if="!b.cancelled && canEditBooking(b)"
-                type="button"
-                class="icon-btn"
-                title="Редактировать"
-                @click="startEdit(b)"
-              >✎ редактировать</button>
-
-              <button
-                v-if="!b.seriesId && canDeleteBooking(b)"
-                type="button"
-                class="icon-btn"
-                title="Удалить бронь"
-                @click="cancelBooking(b)"
-              >✕ удалить</button>
-
-              <template v-else>
+              <div class="ev-actions" v-if="!b.cancelled && canEditBooking(b)">
                 <button
-                  v-if="!b.cancelled && canSkipSeries(b)"
                   type="button"
                   class="icon-btn"
-                  title="Отменить только на эту дату"
-                  @click="cancelBooking(b)"
-                >✕ на дату</button>
-
-                <button
-                  v-else-if="canRestoreSeries(b)"
-                  type="button"
-                  class="icon-btn icon-restore"
-                  title="Вернуть эту дату — отметки присутствия сохранятся"
-                  @click="unskipSeries(b)"
-                >↺ вернуть</button>
-
-                <button
-                  v-if="!b.cancelled && canCancelSeries(b)"
-                  type="button"
-                  class="icon-btn"
-                  title="Отменить серию целиком"
-                  @click="cancelSeries(b)"
-                >✕ серию</button>
-              </template>
+                  title="Редактировать"
+                  @click="startEdit(b)"
+                >✎ редактировать</button>
+              </div>
             </div>
 
-            <!-- Инлайн-редактирование -->
             <div v-if="editId === b.id" class="edit-panel">
-              <!-- выбор области для серии -->
               <div v-if="b.seriesId" class="field">
                 <label>Что редактируем</label>
                 <div class="pill-group">
@@ -903,12 +925,10 @@ const WEEKDAY_OPTIONS = [
               </div>
 
               <div class="edit-grid">
-                <!-- Дата — только для разовой или при scope='date' -->
                 <div v-if="!b.seriesId || editScope==='date'" class="field">
                   <label>Дата</label>
                   <input type="date" v-model="editDraft.date">
                 </div>
-                <!-- День недели — для серии -->
                 <div v-else class="field">
                   <label>День недели</label>
                   <select v-model.number="editDraft.weekday">
@@ -999,7 +1019,6 @@ const WEEKDAY_OPTIONS = [
                   </label>
                 </div>
 
-                <!-- повтор — только для серии -->
                 <div v-if="b.seriesId && editScope==='series'" class="field span-2">
                   <label>Периодичность</label>
                   <div class="pill-group">
@@ -1014,40 +1033,41 @@ const WEEKDAY_OPTIONS = [
                 <button type="button" class="icon-btn" @click="cancelEdit">отмена</button>
                 <span class="form-msg" :class="editMsgKind">{{ editMsg }}</span>
               </div>
-            </div>
 
-            <!-- Раскрытый список присутствия -->
-            <div v-if="openAttendance.has(b.id)" class="att-detail">
-              <div class="att-filter">
+              <div class="edit-danger-row">
                 <button
+                  v-if="!b.seriesId && canDeleteBooking(b)"
                   type="button"
-                  class="att-filter-btn"
-                  :aria-pressed="attendanceFilter === 'all' ? 'true' : 'false'"
-                  @click="attendanceFilter = 'all'"
-                >все</button>
-                <button
-                  v-for="g in groupsAll"
-                  :key="g.id"
-                  type="button"
-                  class="att-filter-btn"
-                  :aria-pressed="attendanceFilter === g.id ? 'true' : 'false'"
-                  @click="attendanceFilter = g.id"
-                >{{ g.label }}</button>
-              </div>
-              <div v-if="filterByGroup(b.attendance.yes).length" class="att-group">
-                <span class="att-group-title att-yes-title">будут</span>
-                <span class="att-names">{{ filterByGroup(b.attendance.yes).map(displayWithRoles).join(', ') }}</span>
-              </div>
-              <div v-if="filterByGroup(b.attendance.maybe).length" class="att-group">
-                <span class="att-group-title att-maybe-title">под вопросом</span>
-                <span class="att-names">{{ filterByGroup(b.attendance.maybe).map(displayWithRoles).join(', ') }}</span>
-              </div>
-              <div v-if="filterByGroup(b.attendance.no).length" class="att-group">
-                <span class="att-group-title att-no-title">не будут</span>
-                <span class="att-names">{{ filterByGroup(b.attendance.no).map(displayWithRoles).join(', ') }}</span>
-              </div>
-              <div v-if="!filterByGroup(b.attendance.yes).length && !filterByGroup(b.attendance.maybe).length && !filterByGroup(b.attendance.no).length" class="day-empty">
-                пока никто не отметился
+                  class="icon-btn"
+                  title="Удалить бронь"
+                  @click="cancelBooking(b)"
+                >✕ удалить</button>
+
+                <template v-else-if="b.seriesId">
+                  <button
+                    v-if="!b.cancelled && canSkipSeries(b)"
+                    type="button"
+                    class="icon-btn"
+                    title="Отменить только на эту дату"
+                    @click="cancelBooking(b)"
+                  >✕ удалить на дату</button>
+
+                  <button
+                    v-else-if="canRestoreSeries(b)"
+                    type="button"
+                    class="icon-btn icon-restore"
+                    title="Вернуть эту дату — отметки присутствия сохранятся"
+                    @click="unskipSeries(b)"
+                  >↺ вернуть</button>
+
+                  <button
+                    v-if="!b.cancelled && canCancelSeries(b)"
+                    type="button"
+                    class="icon-btn"
+                    title="Отменить серию целиком"
+                    @click="cancelSeries(b)"
+                  >✕ удалить серию</button>
+                </template>
               </div>
             </div>
           </div>
